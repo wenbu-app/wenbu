@@ -508,6 +508,17 @@
                     ],
                     "default": "zh"
                   },
+                  "responseLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "zh",
+                      "en",
+                      "zh-Hant",
+                      "ja",
+                      "es"
+                    ],
+                    "description": "Optional reply language for messages, reports and follow-up choices. Defaults to locale."
+                  },
                   "mode": {
                     "type": "string",
                     "enum": [

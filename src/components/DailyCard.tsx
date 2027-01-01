@@ -32,29 +32,11 @@ import { useClientReady } from '../lib/use-client-ready';
 import { href } from '../lib/i18n';
 import { tarotArt } from '../data/tarot-art';
 import type { Locale } from '../lib/schema';
+import { browserSeed, browserTimezone } from '../lib/daily-browser';
 import TarotCard from './TarotCard';
 
 type DailyEntry = Entry & { result: DailyReading };
 const isDailyEntry = (e: Entry): e is DailyEntry => isDailyReading(e.result);
-function browserTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
-let memorySeed = '';
-function browserSeed() {
-  try {
-    const previous = localStorage.getItem('wenbu.daily.seed');
-    if (previous && /^[a-f\d-]{36}$/i.test(previous)) return previous;
-    const seed = crypto.randomUUID();
-    localStorage.setItem('wenbu.daily.seed', seed);
-    return seed;
-  } catch {
-    return (memorySeed ||= crypto.randomUUID());
-  }
-}
 function dateLabel(date: string, locale: Locale, compact = false) {
   return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-GB', {
     timeZone: 'UTC',

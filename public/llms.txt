@@ -50,3 +50,9 @@
 - [Example product comparison](https://wenbu.app/knowledge/en/compare-fatetell.md): the complete existing comparison, table, review date, limitations and sources; available in both languages and JSON. Current published enhancements take precedence.
 
 MCP resource `wenbu://knowledge` supplies the index. `read_library` returns full guides without implicit truncation; optional `section` selects an outline ID and returns `scope:section`. Each section has its own citation ID, `guide-<slug>#<section>`. Preserve canonical URL, language, update date, editorial status and source scope. Reading an editorial guide does not mean its external references were fetched or verified. These exports contain no personal context.
+
+## Start in another language
+
+- [繁體中文入門手冊](https://wenbu.app/zh-hant/learn/): 繁體中文工具、使用步驟與出處。[Markdown](https://wenbu.app/knowledge/zh-hant/wenbu-start.md) · [JSON](https://wenbu.app/knowledge/zh-hant/wenbu-start.json)
+- [日本語の入門ガイド](https://wenbu.app/ja/learn/): 四柱推命、易経、タロット、紫微斗数と今日のカード。[Markdown](https://wenbu.app/knowledge/ja/wenbu-start.md) · [JSON](https://wenbu.app/knowledge/ja/wenbu-start.json)
+- [Guía de inicio en español](https://wenbu.app/es/learn/): BaZi, I Ching, tarot, Zi Wei y la carta del día. [Markdown](https://wenbu.app/knowledge/es/wenbu-start.md) · [JSON](https://wenbu.app/knowledge/es/wenbu-start.json)

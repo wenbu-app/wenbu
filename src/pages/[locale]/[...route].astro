@@ -1,0 +1,197 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import LanguageMenu from '../../components/LanguageMenu.astro';
+import InternationalToolForm from '../../components/InternationalToolForm';
+import { internationalCopy } from '../../data/international';
+import { guideSource, internationalGuide } from '../../lib/international-guide';
+import {
+  internationalLocales,
+  internationalPaths,
+  internationalTools,
+  localPath,
+  type InternationalLocale,
+  type InternationalPath,
+} from '../../lib/site-locales';
+import '../../styles/international.css';
+
+export function getStaticPaths() {
+  return internationalLocales.flatMap((locale) =>
+    internationalPaths.map((path) => ({
+      params: { locale: localPath(locale).split('/')[1], route: path || undefined },
+      props: { locale, path },
+    })),
+  );
+}
+
+const { locale, path } = Astro.props as { locale: InternationalLocale; path: InternationalPath };
+const copy = internationalCopy[locale];
+const isHome = path === '';
+const isLibrary = path === 'learn';
+const tool = path === '' || path === 'learn' ? undefined : path;
+const toolCopy = tool ? copy.tools[tool] : undefined;
+const guide = isLibrary ? internationalGuide(locale) : undefined;
+const legacy = locale === 'zh-Hant' ? 'zh' : 'en';
+const legacyLang = legacy === 'zh' ? 'zh-Hans' : 'en';
+const agent = localPath(legacy, 'agent') + '?language=' + locale;
+const title = isHome ? copy.homeTitle : isLibrary ? copy.libraryTitle : toolCopy!.title;
+const description = isHome ? copy.homeDescription : isLibrary ? copy.libraryLead : toolCopy!.description;
+---
+
+<Layout
+  {title}
+  {description}
+  {locale}
+  {path}
+  knowledge={guide}
+  skipLabel={copy.skip}
+  toolName={toolCopy?.name}
+  collection={
+    isLibrary ? internationalTools.map((kind) => ({ title: copy.tools[kind].title, path: kind })) : undefined
+  }
+>
+  <header class="site-header shell international-header" slot="site-header">
+    <a class="brand" href={localPath(locale)} aria-label={copy.brand}>
+      <span class="brand-seal" aria-hidden="true">
+        問
+      </span>
+      <span>
+        wenbu<span class="brand-dot">.</span>
+      </span>
+    </a>
+    <nav aria-label={copy.navigation}>
+      {internationalTools.map((kind) => (
+        <a href={localPath(locale, kind)} aria-current={path === kind ? 'page' : undefined}>
+          {copy.tools[kind].name}
+        </a>
+      ))}
+      <a href={localPath(locale, 'learn')} aria-current={isLibrary ? 'page' : undefined}>
+        {copy.library}
+      </a>
+    </nav>
+    <LanguageMenu locale={locale} path={path} />
+  </header>
+
+  <div class="shell international-page">
+    <header class:list={['international-intro', { 'international-home': isHome }]}>
+      <div>
+        <h1>{title}</h1>
+        <p class="international-lead">{isHome ? copy.homeLead : description}</p>
+        {isHome && <p>{description}</p>}
+        {isHome && (
+          <a class="button primary" data-track="library-start" href="#tools">
+            {copy.compareHeading}
+          </a>
+        )}
+      </div>
+      {isHome && (
+        <img src="/images/tarot/17-star.webp" alt="" width="360" height="600" fetchpriority="high" />
+      )}
+    </header>
+
+    {tool && toolCopy && (
+      <>
+        <InternationalToolForm kind={tool} locale={locale} client:load />
+        <section class="international-guide" aria-labelledby="using-tool">
+          <h2 id="using-tool">{copy.guideHeading}</h2>
+          <ol>
+            {toolCopy.guide.map((step) => (
+              <li>{step}</li>
+            ))}
+          </ol>
+          <div class="international-links">
+            <a href={guideSource(tool, locale)} hreflang={legacyLang} data-track="source">
+              {copy.sources}
+            </a>
+            <a href={localPath(legacy, tool)} hreflang={legacyLang}>
+              {copy.fullApp}
+            </a>
+          </div>
+        </section>
+      </>
+    )}
+
+    {(!tool || tool === 'daily') && (
+      <section id="tools" class="international-guide" aria-labelledby="tool-list">
+        <h2 id="tool-list">{copy.compareHeading}</h2>
+        <div class="international-grid">
+          {internationalTools
+            .filter((kind) => kind !== tool)
+            .map((kind) => (
+              <article>
+                <h3>{copy.tools[kind].name}</h3>
+                <p>{copy.tools[kind].description}</p>
+                {isLibrary && (
+                  <ol>
+                    {copy.tools[kind].guide.map((step) => (
+                      <li>{step}</li>
+                    ))}
+                  </ol>
+                )}
+                <a class="text-link" data-track="article-tool" href={localPath(locale, kind)}>
+                  {copy.tools[kind].action} ↗
+                </a>
+                {isLibrary && (
+                  <a
+                    class="text-link"
+                    data-track="source"
+                    href={guideSource(kind, locale)}
+                    hreflang={legacyLang}
+                  >
+                    {copy.sources} ↗
+                  </a>
+                )}
+              </article>
+            ))}
+        </div>
+      </section>
+    )}
+
+    {isLibrary && (
+      <section class="international-guide international-questions">
+        {copy.questions.map(({ question, answer }) => (
+          <div>
+            <h2>{question}</h2>
+            <p>{answer}</p>
+          </div>
+        ))}
+        <div class="international-links">
+          <a href={guide!.markdown} data-track="guide-markdown">
+            Markdown ↗
+          </a>
+          <a href={guide!.json} data-track="guide-json">
+            JSON ↗
+          </a>
+          <a href={localPath(legacy, 'learn')} hreflang={legacyLang}>
+            {copy.fullLibrary} ↗
+          </a>
+        </div>
+      </section>
+    )}
+
+    <div class="international-links international-continuation">
+      {!isLibrary && (
+        <a href={localPath(locale, 'learn')} data-track="library-article">
+          {copy.library} ↗
+        </a>
+      )}
+      <a href={agent} data-track="article-guide-agent">
+        {copy.agent} ↗
+      </a>
+    </div>
+  </div>
+
+  <footer class="site-footer shell international-footer" slot="site-footer">
+    <p>{copy.disclosure}</p>
+    <div class="international-links">
+      <a href={localPath(legacy, 'methodology')} hreflang={legacyLang}>
+        {copy.methodology}
+      </a>
+      <a href={localPath(legacy, 'privacy')} hreflang={legacyLang}>
+        {copy.privacy}
+      </a>
+      <a href={localPath(legacy, 'terms')} hreflang={legacyLang}>
+        {copy.terms}
+      </a>
+    </div>
+  </footer>
+</Layout>

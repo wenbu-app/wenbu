@@ -1,3 +1,4 @@
+import { siteLocaleIds } from './site-locales';
 import { trafficDimensions } from './traffic-contract';
 import { campaigns, mediums, pagePaths, sources, tools } from './analytics-contract';
 
@@ -8,7 +9,7 @@ export const reportDimensions: Record<string, readonly string[]> = {
   source: sources,
   medium: mediums,
   campaign: campaigns,
-  locale: ['zh', 'en'],
+  locale: siteLocaleIds,
   device: ['mobile', 'desktop', 'tablet', 'bot', 'unknown'],
   channel: ['web', 'api', 'cli', 'mcp'],
   page: [

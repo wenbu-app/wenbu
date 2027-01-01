@@ -418,9 +418,17 @@ try {
       'public article removes template noindex ' + (prefix || 'zh'),
       !/<meta[^>]*name="robots"[^>]*content="[^"]*noindex/.test(html),
     );
+    const sibling = html.match(
+      new RegExp('<a\\b[^>]*data-language-target="' + (prefix ? 'zh' : 'en') + '"[^>]*>'),
+    )?.[0];
     check(
       'language switch leads to the other complete edition ' + (prefix || 'zh'),
-      html.includes(`class="language-switch" href="/${prefix ? '' : 'en/'}learn/daily-card-reflection/"`),
+      sibling?.includes(`href="/${prefix ? '' : 'en/'}learn/daily-card-reflection/"`) &&
+        sibling.includes('data-language-equivalent="true"'),
+    );
+    check(
+      'the first tool action is available above the article body ' + (prefix || 'zh'),
+      /class="article-start"[\s\S]*?data-track="article-tool"[\s\S]*?class="editorial-prose"/.test(html),
     );
   }
   for (const locale of ['zh', 'en'])

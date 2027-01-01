@@ -127,6 +127,11 @@ const agentSchema = body(
     message: { type: 'string', minLength: 1, maxLength: 3000 },
     consent: { const: true },
     locale,
+    responseLanguage: {
+      type: 'string',
+      enum: ['zh', 'en', 'zh-Hant', 'ja', 'es'],
+      description: 'Optional reply language for messages, reports and follow-up choices. Defaults to locale.',
+    },
     mode: { type: 'string', enum: ['explore', 'research'], default: 'explore' },
     newDraw: {
       type: 'boolean',

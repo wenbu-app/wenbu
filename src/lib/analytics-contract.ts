@@ -1,3 +1,4 @@
+import { bareSitePath } from './site-locales';
 /** Deliberately closed vocabulary: no prompts, birth inputs, arbitrary URLs or labels. */
 export const clientEvents = [
   'page_view',
@@ -215,17 +216,13 @@ export const pagePaths = [
 const registeredEditorialPaths = new Set<string>();
 export function registerEditorialPaths(paths: string[]) {
   for (const path of paths)
-    if (/^(?:learn|compare)\/[a-z][a-z0-9-]{2,65}$/.test(path)) registeredEditorialPaths.add(path);
+    if (/^(?:learn|compare|blog)\/[a-z][a-z0-9-]{1,80}$/.test(path)) registeredEditorialPaths.add(path);
 }
 export function isEditorialPath(path: string) {
   return registeredEditorialPaths.has(path.replace(/^\//, '').replace(/\/$/, ''));
 }
 export function safePage(path: string): string {
-  const p = path
-    .split(/[?#]/)[0]
-    .replace(/^\//, '')
-    .replace(/^en\/?/, '')
-    .replace(/\/$/, '');
+  const p = bareSitePath(path);
   return (pagePaths as readonly string[]).includes(p) || registeredEditorialPaths.has(p)
     ? '/' + (p ? p + '/' : '')
     : '/other/';

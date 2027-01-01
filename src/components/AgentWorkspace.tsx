@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { Locale } from '../lib/schema';
 import { choose, href } from '../lib/i18n';
+import { siteLocale, siteLocaleIds, siteLanguages, type SiteLocale } from '../lib/site-locales';
 import { downloadJson, readJournal, writeJournal, type Entry } from '../lib/journal';
 import {
   consumeSse,
@@ -116,6 +117,19 @@ export default function AgentWorkspace({ locale }: { locale: Locale }) {
   const [activeId, setActiveId] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState('');
+  const [responseLanguage, setResponseLanguage] = useState<SiteLocale>(locale);
+  useEffect(() => {
+    setResponseLanguage(siteLocale(new URLSearchParams(window.location.search).get('language')) ?? locale);
+  }, [locale]);
+
+  function selectResponseLanguage(language: SiteLocale) {
+    setResponseLanguage(language);
+    const url = new URL(window.location.href);
+    if (language === locale) url.searchParams.delete('language');
+    else url.searchParams.set('language', language);
+    window.history.replaceState(window.history.state, '', url);
+  }
+
   const submissionFocus = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const motion = useAgentMotion();
@@ -556,6 +570,7 @@ export default function AgentWorkspace({ locale }: { locale: Locale }) {
           message: submission.text,
           history,
           locale,
+          responseLanguage,
           mode,
           consent: true,
           context: {
@@ -1399,6 +1414,23 @@ export default function AgentWorkspace({ locale }: { locale: Locale }) {
               {t('回车换行 · 点箭头发送', 'Return for a new line · Tap the arrow to send')}
             </span>
           </p>
+          <label className="agent-response-language">
+            <span>{t('回答语言', 'Reply language')}</span>
+            <select
+              value={responseLanguage}
+              disabled={!interactive || busy}
+              onChange={(event) => {
+                const language = siteLocale(event.target.value);
+                if (language) selectResponseLanguage(language);
+              }}
+            >
+              {siteLocaleIds.map((language) => (
+                <option key={language} value={language} lang={siteLanguages[language].tag}>
+                  {siteLanguages[language].name}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="agent-composer-foot">
             <span>
               {t(

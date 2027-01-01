@@ -1950,3 +1950,21 @@
     display: none;
   }
 }
+
+.agent-response-language {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.agent-response-language select {
+  max-width: 100%;
+  font: inherit;
+  padding: 0.28rem 0.45rem;
+  border-radius: 0.35rem;
+  border: 1px solid #aca88f;
+  color: #252d27;
+  background: #faf7ef;
+}

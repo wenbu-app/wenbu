@@ -1,3 +1,4 @@
+import { siteLocaleIds } from '../src/lib/site-locales';
 import { z } from 'zod';
 import { birthSchema, castSchema, localeSchema, ziweiSchema } from '../src/lib/schema';
 import { calculate } from '../src/lib/tools';
@@ -96,6 +97,7 @@ export const agentRequestSchema = z
     mode: z.enum(['explore', 'research']).default('explore'),
     newDraw: z.boolean().default(false),
     locale: localeSchema,
+    responseLanguage: z.enum(siteLocaleIds).optional(),
     consent: z.literal(true),
   })
   .strict()

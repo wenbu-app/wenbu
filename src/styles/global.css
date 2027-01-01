@@ -200,11 +200,6 @@ svg {
   gap: 24px;
   font-size: 12px;
 }
-.language-switch {
-  letter-spacing: 1px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 .journal-link {
   display: flex;
   align-items: center;
@@ -275,9 +270,6 @@ svg {
     min-width: 36px;
     justify-content: center;
     align-items: center;
-  }
-  .language-switch {
-    display: inline-flex;
   }
 }
 @media (max-width: 360px) {

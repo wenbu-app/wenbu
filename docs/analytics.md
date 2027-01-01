@@ -245,3 +245,9 @@ Browser prompt views and auth starts are approximate optional events; backend ve
 - 两个新增事件沿用第一方退出、DNT/GPC、测试流量和封闭字段校验，不记录输入、生日、邮箱、选项正文。生产转化提升需要后续数据，不从本轮测试推算。
 
 English: `agent_example_opened` counts an explicit example-opening or switching action, not an impression or a trial. `agent_result_visible` observes the opening block of a completed answer at 50% visibility for one uninterrupted foreground second. It does not establish reading or comprehension; deduplicate by operation across page reloads. Account completion, signup and saving remain separate server-backed outcomes.
+
+## 手册到工具的使用路径
+
+后台概览以去重会话展示手册或文章进入、点击工具、打开同一工具，以及收到该工具的服务端结果。每一步须在筛选时间内按事件时序出现。示例结果不进入成功数。筛选页或事件时宜保留路径的两端。跨设备、跨会话或未采集的事件仍可能无法关联。
+
+跳转链接的点击随导航发起轻量送达，原事件 ID 留给原有重试队列。服务端按 ID 去重。浏览器语言支持简体中文、英文、繁體中文、日本語和 Español。页面维度继续合并同一工具的不同语言路径，语言维度保留各自的值。

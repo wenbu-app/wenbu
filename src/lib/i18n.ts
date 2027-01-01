@@ -1,6 +1,5 @@
 import type { Locale } from './schema';
-export const href = (locale: Locale, path = '') =>
-  `${locale === 'en' ? '/en/' : '/'}${path ? `${path.replace(/^\/+|\/+$/g, '')}/` : ''}`;
+export { localPath as href } from './site-locales';
 export const choose = (locale: Locale, zh: string, en: string) => (locale === 'zh' ? zh : en);
 export const toolInfo = {
   bazi: {

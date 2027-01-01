@@ -69,6 +69,39 @@ for (const guide of catalogue.guides)
     }
     editions++;
   }
+assert.deepEqual(
+  catalogue.localizedGuides.map((edition) => edition.locale),
+  ['zh-Hant', 'ja', 'es'],
+);
+for (const edition of catalogue.localizedGuides) {
+  const local = (url) => 'dist' + new URL(url).pathname;
+  const html = await readFile(local(edition.html) + 'index.html', 'utf8');
+  const markdown = await readFile(local(edition.markdown), 'utf8');
+  const json = JSON.parse(await readFile(local(edition.json), 'utf8'));
+  assert.equal(json.locale, edition.locale);
+  assert.equal(json.html, edition.html);
+  assert.equal(json.scope, 'full');
+  assert.equal(json.truncated, false);
+  assert.ok(html.includes(json.answer) && markdown.includes(json.answer));
+  assert.ok(html.includes(edition.markdown) && html.includes(edition.json));
+  for (const section of json.sections) {
+    assert.ok(markdown.includes(section.description) && html.includes(section.description));
+    assert.ok(markdown.includes(section.sourceUrl) && html.includes(new URL(section.sourceUrl).pathname));
+    assert.ok(html.includes(new URL(section.toolUrl).pathname));
+    for (const step of section.steps) assert.ok(markdown.includes(step) && html.includes(step));
+  }
+  for (const entry of json.questions)
+    assert.ok(markdown.includes(entry.answer) && html.includes(entry.answer));
+  assert.ok(
+    headers.includes(
+      new URL(edition.markdown).pathname.replace(/\.md$/, '.*') +
+        '\n  Link: <' +
+        edition.html +
+        '>; rel="canonical"',
+    ),
+  );
+  editions++;
+}
 console.log(
   `Knowledge audit passed: ${editions} complete HTML/Markdown/JSON editions, anchors, sources and canonical metadata.`,
 );

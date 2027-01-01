@@ -1,0 +1,96 @@
+---
+import { languageDestination, siteLanguages, siteLocaleIds, type SiteLocale } from '../lib/site-locales';
+const { locale, path } = Astro.props as { locale: SiteLocale; path: string };
+const label = {
+  zh: '切换语言',
+  en: 'Change language',
+  'zh-Hant': '切換語言',
+  ja: '言語を切り替える',
+  es: 'Cambiar idioma',
+};
+const fallback = {
+  zh: '（语言入口）',
+  en: ' (language entry)',
+  'zh-Hant': '（語言入口）',
+  ja: '（日本語の入口）',
+  es: ' (inicio en español)',
+};
+---
+
+<details class="site-language-menu">
+  <summary aria-label={label[locale]}>
+    <span lang={siteLanguages[locale].tag}>{siteLanguages[locale].name}</span>
+    <span aria-hidden="true">⌄</span>
+  </summary>
+  <ul>
+    {siteLocaleIds.map((other) => {
+      const target = languageDestination(other, path, locale);
+      return (
+        <li>
+          <a
+            href={target.path}
+            lang={siteLanguages[other].tag}
+            hreflang={siteLanguages[other].tag}
+            aria-current={other === locale ? 'true' : undefined}
+            data-language-target={other}
+            data-language-equivalent={target.equivalent ? 'true' : 'false'}
+          >
+            {siteLanguages[other].name}
+            {!target.equivalent && fallback[other]}
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</details>
+<style>
+  .site-language-menu {
+    position: relative;
+    width: max-content;
+    align-self: center;
+  }
+  .site-language-menu summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    white-space: nowrap;
+    min-height: 2.5rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 0.45rem;
+    font-size: 0.86rem;
+  }
+  .site-language-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-language-menu ul {
+    margin: 0;
+    padding: 0.35rem;
+    list-style: none;
+    min-width: 10rem;
+    width: max-content;
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: 12;
+    background: #faf7ef;
+    border: 1px solid #cec5b5;
+    border-radius: 0.5rem;
+    box-shadow: 0 8px 24px #2e29231a;
+  }
+  .site-language-menu a {
+    display: block;
+    color: #252d27;
+    padding: 0.55rem 0.75rem;
+  }
+  .site-language-menu a:hover,
+  .site-language-menu a[aria-current] {
+    background: #eae9dc;
+  }
+  @media (max-width: 480px) {
+    .site-language-menu summary {
+      font-size: 0.76rem;
+      padding-inline: 0.35rem;
+    }
+  }
+</style>

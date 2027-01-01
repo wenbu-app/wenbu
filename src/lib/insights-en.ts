@@ -1,5 +1,13 @@
 // Shared translations for the administrative UI; user-provided content is never translated.
 export const insightsEnglish: Record<string, string> = {
+  从手册到工具: 'From guides to tools',
+  手册或文章入口: 'Library or article entries',
+  点击工具: 'Tool clicked',
+  打开工具: 'Tool opened',
+  获得服务端结果: 'Server result received',
+  '按同一会话、同一目标工具的实际事件顺序统计，排除示例。请用包含手册和工具页的筛选范围，查看完整路径。':
+    'Counts observed steps in order within the same session and selected tool, excluding example results. Include guide and tool pages in the report filters to see the full journey.',
+
   日签: 'Daily card',
   日签服务成功响应: 'Daily card server response',
   日签首次揭开可见: 'First daily card reveal visible',

@@ -332,3 +332,15 @@
     margin-bottom: 24px;
   }
 }
+
+.article-start {
+  margin-block: 0.3rem 1.3rem;
+}
+
+.article-start a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}

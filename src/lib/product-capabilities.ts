@@ -1,4 +1,5 @@
 import { version } from '../../package.json';
+import { localPath, siteLanguages, siteLocaleIds } from './site-locales';
 
 export const mcpToolNames = [
   'calculate_bazi',
@@ -16,6 +17,13 @@ export function productCapabilities() {
     name: 'Wenbu',
     url: 'https://wenbu.app',
     languages: ['zh', 'en'],
+    websiteLanguages: siteLocaleIds.map((locale) => ({
+      locale,
+      languageTag: siteLanguages[locale].tag,
+      url: 'https://wenbu.app' + localPath(locale),
+    })),
+    agentResponseLanguages: siteLocaleIds,
+
     endpoints: {
       mcp: 'https://wenbu.app/mcp',
       openapi: 'https://wenbu.app/openapi.json',
