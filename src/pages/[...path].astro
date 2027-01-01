@@ -199,6 +199,7 @@ const ctaLabels: Record<string, [string, string]> = {
           .map((a) => ({ title: a[locale].title, path: `learn/${a.slug}` }))
       : undefined
   }
+  toolName={kind ? displayHeading : path === 'daily' ? t('问卜日签', 'Wenbu daily card') : undefined}
   workspace={path === 'agent'}
 >
   {path === '' ? (
@@ -240,6 +241,11 @@ const ctaLabels: Record<string, [string, string]> = {
                   article.category === 'blog' ? 'Notes' : 'Library',
                 )}
               </a>
+              <span>/</span>
+            </>
+          ) : comparison ? (
+            <>
+              <a href={href(locale, 'compare')}>{t('产品对比', 'Product comparisons')}</a>
               <span>/</span>
             </>
           ) : null}
@@ -284,6 +290,13 @@ const ctaLabels: Record<string, [string, string]> = {
           </div>
         )}
       </header>
+      {article && ctaLabels[article.tool] && (
+        <div class="article-start">
+          <a class="text-link" href={href(locale, article.tool)} data-track="article-tool">
+            {t(...ctaLabels[article.tool])} ↗
+          </a>
+        </div>
+      )}
       {kind && (
         <>
           <ToolDesk kind={kind} locale={locale} client:load />

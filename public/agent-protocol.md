@@ -4,7 +4,7 @@
 
 ## 中文：第一次调用
 
-网页工作台位于 `/agent/`，英文版位于 `/en/agent/`。程序通过 `POST /api/v1/agent` 请求一个回合。它会调用问卜配置的 DeepSeek 服务，与不调用模型的六工具 MCP 接口不同。
+网页工作台位于 `/agent/`，英文版位于 `/en/agent/`。 回复语言可用 `responseLanguage` 选择简体中文、英文、繁體中文、日本語或 Español，省略时沿用 `locale`。程序通过 `POST /api/v1/agent` 请求一个回合。它会调用问卜配置的 DeepSeek 服务，与不调用模型的六工具 MCP 接口不同。
 
 先确认用户愿意将本次消息及所选资料发送给 DeepSeek，再把以下内容保存为 `request.json`。示例只查阅计算规则，没有出生资料：
 
@@ -66,7 +66,7 @@ The independent workspace lives at `/agent/` and `/en/agent/`. All four original
 
 ## One explicit turn
 
-POST `/api/v1/agent` with JSON. See [the request schema](https://wenbu.app/agent-request.schema.json) or [OpenAPI](https://wenbu.app/openapi.json) for fields and limits. Save this non-personal example as `request.json` after the person chooses to send it:
+POST `/api/v1/agent` with JSON. The optional `responseLanguage` accepts `zh`, `en`, `zh-Hant`, `ja`, or `es`. Replies use `locale` when the field is omitted. See [the request schema](https://wenbu.app/agent-request.schema.json) or [OpenAPI](https://wenbu.app/openapi.json) for fields and limits. Save this non-personal example as `request.json` after the person chooses to send it:
 
 ```json
 {

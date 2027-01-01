@@ -82,31 +82,37 @@ for (const locale of ['zh', 'en']) {
   await writeFile(locale === 'en' ? 'dist/en/feed.xml' : 'dist/feed.xml', xml);
 }
 let knowledgeHeaders = '';
-for (const locale of ['zh', 'en'])
+const knowledgeCatalogue = JSON.parse(await readFile('dist/knowledge/index.json', 'utf8'));
+const knowledgeEditions = [
+  ...knowledgeCatalogue.guides.flatMap((document) => document.translations),
+  ...(knowledgeCatalogue.localizedGuides ?? []),
+];
+const knowledgeDirectories = new Set(
+  knowledgeEditions.map((edition) => new URL(edition.markdown).pathname.split('/')[2]),
+);
+for (const locale of knowledgeDirectories)
   for (const [extension, mime] of [
     ['md', 'text/markdown; charset=utf-8'],
     ['json', 'application/json; charset=utf-8'],
   ]) {
     knowledgeHeaders += `/knowledge/${locale}/*.${extension}\n  Content-Type: ${mime}\n  X-Robots-Tag: noindex\n`;
   }
-const knowledgeCatalogue = JSON.parse(await readFile('dist/knowledge/index.json', 'utf8'));
-for (const document of knowledgeCatalogue.guides)
-  for (const edition of document.translations) {
-    for (const format of ['markdown', 'json']) {
-      const machine = new URL(edition[format]);
-      if (
-        machine.origin !== site ||
-        new URL(edition.html).origin !== site ||
-        !machine.pathname.startsWith('/knowledge/')
-      )
-        throw new Error('Unexpected knowledge canonical owner.');
-    }
-    const markdown = new URL(edition.markdown).pathname;
-    if (!markdown.endsWith('.md') || new URL(edition.json).pathname !== markdown.slice(0, -3) + '.json')
-      throw new Error('Knowledge formats must share a canonical owner.');
-    // One document prefix covers its two formats within the 100-rule limit.
-    knowledgeHeaders += `${markdown.slice(0, -3)}.*\n  Link: <${edition.html}>; rel="canonical"\n`;
+for (const edition of knowledgeEditions) {
+  for (const format of ['markdown', 'json']) {
+    const machine = new URL(edition[format]);
+    if (
+      machine.origin !== site ||
+      new URL(edition.html).origin !== site ||
+      !machine.pathname.startsWith('/knowledge/')
+    )
+      throw new Error('Unexpected knowledge canonical owner.');
   }
+  const markdown = new URL(edition.markdown).pathname;
+  if (!markdown.endsWith('.md') || new URL(edition.json).pathname !== markdown.slice(0, -3) + '.json')
+    throw new Error('Knowledge formats must share a canonical owner.');
+  // One document prefix covers its two formats within the 100-rule limit.
+  knowledgeHeaders += `${markdown.slice(0, -3)}.*\n  Link: <${edition.html}>; rel="canonical"\n`;
+}
 knowledgeHeaders +=
   '/knowledge/index.json\n  Content-Type: application/json; charset=utf-8\n  X-Robots-Tag: noindex\n';
 const csp =

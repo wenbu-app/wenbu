@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Env } from './types';
 import { registerPublishedRoutes } from './editorial-store';
 import { classifyTraffic, contentTarget } from './traffic';
+import { siteLocaleIds } from '../src/lib/site-locales';
 import {
   actions,
   campaigns,
@@ -23,7 +24,7 @@ export const contextSchema = z
     visitor: z.uuid(),
     page: z.string().max(120).transform(safePage),
     entry: z.string().max(120).transform(safePage),
-    locale: z.enum(['zh', 'en']),
+    locale: z.enum(siteLocaleIds),
     source: z.enum(sources),
     medium: z.enum(mediums),
     campaign: z.enum(campaigns),
@@ -216,7 +217,12 @@ export function requestContext(request: Request) {
 }
 export async function recordService(request: Request, env: Env, metric: ServiceMetric) {
   if (!env.ANALYTICS || noTracking(request)) return;
-  const context = requestContext(request);
+  let context = requestContext(request);
+  if (env.EDITORIAL_ENABLED === 'true' && (context?.entry === '/other/' || context?.page === '/other/')) {
+    // The tool request may arrive on a different isolate from the article or page-view event.
+    await registerPublishedRoutes(env);
+    context = requestContext(request);
+  }
   const meta = requestDimensions(request);
   const path = new URL(request.url).pathname;
   const channel = path.startsWith('/mcp')

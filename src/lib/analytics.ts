@@ -1,5 +1,6 @@
 import { enqueue, pendingEvents, removeEvents, trimOutbox, type PendingEvent } from './analytics-outbox';
 import { isAnalyticsTest } from './analytics-test';
+import { localeFromDocument } from './site-locales';
 import {
   actions,
   analyticsRelease,
@@ -150,7 +151,7 @@ export function analyticsContext(correlation: Correlation = {}) {
         campaign: s.campaign,
         entry: s.entry,
         page: safePage(location.pathname),
-        locale: document.documentElement.lang.startsWith('zh') ? 'zh' : 'en',
+        locale: localeFromDocument(document.documentElement.lang),
         test: isAnalyticsTest(),
       }
     : undefined;
@@ -159,7 +160,7 @@ export function analyticsHeaders(correlation: Correlation = {}): Record<string, 
   const context = analyticsContext(correlation);
   return { 'X-Wenbu-Client': 'web', 'X-Wenbu-Analytics': context ? JSON.stringify(context) : 'off' };
 }
-export function track(event: ClientEvent, dimensions: Dimensions = {}) {
+export function track(event: ClientEvent, dimensions: Dimensions = {}, navigation = false) {
   if (typeof location !== 'undefined' && location.pathname.includes('/insights')) return;
   const context = analyticsContext(dimensions);
   if (!context) return;
@@ -179,7 +180,28 @@ export function track(event: ClientEvent, dimensions: Dimensions = {}) {
       if (!analyticsEnabled()) await removeEvents();
     })
     .catch(() => undefined);
+  if (navigation) {
+    // Start the request in the click handler, before navigation can stop IndexedDB
+    // work. The outbox can retry the same event ID if delivery is unconfirmed.
+    const queued = writes;
+    void sendEvents([entry])
+      .then(async (response) => {
+        if (!response.ok) return;
+        await queued;
+        await removeEvents([entry.id]);
+      })
+      .catch(() => undefined);
+  }
   if (!timer) timer = setTimeout(() => void flush(), 1500);
+}
+function sendEvents(events: PendingEvent[]) {
+  return fetch('/api/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ events }),
+    keepalive: true,
+    credentials: 'omit',
+  });
 }
 async function flush() {
   clearTimeout(timer);
@@ -197,13 +219,7 @@ async function flush() {
     const events = await pendingEvents(batchSize);
     if (!events.length || !analyticsEnabled()) return;
     again = true;
-    const response = await fetch('/api/events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ events }),
-      keepalive: true,
-      credentials: 'omit',
-    });
+    const response = await sendEvents(events);
     if (response.ok) {
       await removeEvents(events.map((e) => e.id));
       batchSize = 10;
@@ -302,14 +318,14 @@ export function initializeAnalytics() {
   document.addEventListener('click', (e) => {
     const el = (e.target as Element)?.closest<HTMLElement>('[data-track]');
     const action = actions.find((a) => a === el?.dataset.track);
-    if (action && action !== 'none')
-      track(action === 'source' ? 'source_opened' : 'cta_click', {
-        action,
-        destination:
-          el instanceof HTMLAnchorElement && el.origin === location.origin
-            ? safePage(el.pathname)
-            : '/other/',
-      });
+    if (action && action !== 'none') {
+      const sameOriginLink = el instanceof HTMLAnchorElement && el.origin === location.origin;
+      track(
+        action === 'source' ? 'source_opened' : 'cta_click',
+        { action, destination: sameOriginLink ? safePage(el.pathname) : '/other/' },
+        sameOriginLink && el.pathname !== location.pathname,
+      );
+    }
   });
   window.addEventListener('pageshow', (event) => {
     if (!event.persisted) return;

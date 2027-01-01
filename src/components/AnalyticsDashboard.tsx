@@ -535,6 +535,34 @@ function DashboardContent() {
                     {t('当前筛选下还没有记录。可以扩大时间范围或移除筛选条件；图表不会填入演示数据。')}
                   </p>
                 )}
+                {report.data.guide_journey?.[0] && (
+                  <section className="insights-card" aria-labelledby="guide-journey-title">
+                    <h2 id="guide-journey-title">{t('从手册到工具')}</h2>
+                    <div className="observatory-coverage-facts">
+                      <span>
+                        <b>{number(report.data.guide_journey[0].entries)}</b>
+                        {t('手册或文章入口')}
+                      </span>
+                      <span>
+                        <b>{number(report.data.guide_journey[0].tool_clicks)}</b>
+                        {t('点击工具')}
+                      </span>
+                      <span>
+                        <b>{number(report.data.guide_journey[0].tool_opens)}</b>
+                        {t('打开工具')}
+                      </span>
+                      <span>
+                        <b>{number(report.data.guide_journey[0].confirmed_successes)}</b>
+                        {t('获得服务端结果')}
+                      </span>
+                    </div>
+                    <p>
+                      {t(
+                        '按同一会话、同一目标工具的实际事件顺序统计，排除示例。请用包含手册和工具页的筛选范围，查看完整路径。',
+                      )}
+                    </p>
+                  </section>
+                )}
                 <section
                   className="insights-card observatory-traffic-note"
                   aria-label={t('统计口径与分类覆盖')}

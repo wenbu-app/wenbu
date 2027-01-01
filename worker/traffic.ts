@@ -5,8 +5,20 @@ import {
   type actorPurposes,
   type classificationEvidence,
 } from '../src/lib/traffic-contract';
-import { pagePaths, safePage, isEditorialPath } from '../src/lib/analytics-contract';
+import { pagePaths, safePage, isEditorialPath, registerEditorialPaths } from '../src/lib/analytics-contract';
 import { articles } from '../src/data/articles';
+import { comparisons } from '../src/data/comparisons';
+import {
+  bareSitePath,
+  internationalGuideSlug,
+  isInternationalPath,
+  localeFromPath,
+} from '../src/lib/site-locales';
+
+registerEditorialPaths([
+  ...articles.map(({ category, slug }) => category + '/' + slug),
+  ...comparisons.map(({ slug }) => 'compare/' + slug),
+]);
 
 type Type = (typeof actorTypes)[number];
 type Name = (typeof actorNames)[number];
@@ -153,12 +165,17 @@ export function contentTarget(request: Request) {
       resource: guide[3] === 'md' ? 'markdown' : 'json',
       locale: guide[1],
     };
-  const normalized = path.replace(/^\/en(?=\/|$)/, '') || '/';
-  const canonical = normalized.endsWith('/') ? normalized : normalized + '/';
+  const localizedGuide = path.match(/^\/knowledge\/(zh-hant|ja|es)\/([a-z-]+)\.(md|json)$/);
+  if (localizedGuide?.[2] === internationalGuideSlug)
+    return {
+      page: '/learn/',
+      resource: localizedGuide[3] === 'md' ? 'markdown' : 'json',
+      locale: localeFromPath('/' + localizedGuide[1]),
+    };
+  const locale = localeFromPath(path);
+  const normalized = bareSitePath(path);
+  if (locale !== 'zh' && locale !== 'en' && !isInternationalPath(normalized)) return;
+  const canonical = normalized ? '/' + normalized + '/' : '/';
   if (!publicPaths.has(canonical) && !isEditorialPath(canonical)) return;
-  return {
-    page: safePage(canonical),
-    resource: 'html',
-    locale: path === '/en' || path.startsWith('/en/') ? 'en' : 'zh',
-  };
+  return { page: safePage(canonical), resource: 'html', locale };
 }

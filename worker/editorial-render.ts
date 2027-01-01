@@ -9,6 +9,7 @@ import { comparisonMarkdown } from '../src/lib/comparison-knowledge';
 import { articles } from '../src/data/articles';
 import { learningTopics, topicForGuide } from '../src/data/learning-paths';
 import { titleParts } from '../src/lib/reading-type';
+import { alternatePages } from '../src/lib/site-locales';
 export function editorialIdentity(doc: EditorialDocument, locale: 'zh' | 'en') {
   const original =
     doc.topic.mode === 'extend'
@@ -78,10 +79,12 @@ export async function preserveExtendedMetadata(
       }
     },
   );
-  html = html.replace(
-    '</head>',
-    `<meta name="wenbu-editorial-path" content="${h(pathForTopic(doc.topic))}"></head>`,
-  );
+  if (!html.includes('name="wenbu-editorial-path"')) {
+    html = html.replace(
+      '</head>',
+      `<meta name="wenbu-editorial-path" content="${h(pathForTopic(doc.topic))}"></head>`,
+    );
+  }
   const headers = new Headers(response.headers);
   headers.delete('Content-Length');
   headers.delete('ETag');
@@ -215,6 +218,18 @@ function rewriteMetadata(response: Response, doc: EditorialDocument, locale: 'zh
   const e = doc[locale],
     path = pathForTopic(doc.topic),
     canonical = `${base}${pref(locale)}${path}/`;
+  const downloads = [
+    {
+      '@type': 'MediaObject',
+      encodingFormat: 'text/markdown',
+      contentUrl: base + '/knowledge/' + locale + '/' + machineSlug(doc) + '.md',
+    },
+    {
+      '@type': 'MediaObject',
+      encodingFormat: 'application/json',
+      contentUrl: base + '/knowledge/' + locale + '/' + machineSlug(doc) + '.json',
+    },
+  ];
   const graph = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -227,18 +242,22 @@ function rewriteMetadata(response: Response, doc: EditorialDocument, locale: 'zh
     dateModified: doc.updatedAt,
     author: { '@type': 'Organization', name: 'Wenbu', url: `${base}/about/` },
     citation: doc.sources.map((s) => s.url),
-    encoding: [
-      {
-        '@type': 'MediaObject',
-        encodingFormat: 'text/markdown',
-        contentUrl: `${base}/knowledge/${locale}/${machineSlug(doc)}.md`,
-      },
-    ],
+    image: base + '/og.png',
+    encoding: downloads,
   };
   return new HTMLRewriter()
     .on('head', {
       element(el) {
         el.append(`<meta name="wenbu-editorial-path" content="${h(path)}">`, { html: true });
+        for (const download of downloads)
+          el.append(
+            '<link rel="alternate" type="' +
+              download.encodingFormat +
+              '" href="' +
+              h(download.contentUrl) +
+              '">',
+            { html: true },
+          );
       },
     })
     .on('title', {
@@ -246,9 +265,10 @@ function rewriteMetadata(response: Response, doc: EditorialDocument, locale: 'zh
         el.setInnerContent(`${e.title} · Wenbu`);
       },
     })
-    .on('a.language-switch', {
+    .on('a[data-language-target="zh"],a[data-language-target="en"]', {
       element(el) {
-        el.setAttribute('href', `${pref(locale === 'zh' ? 'en' : 'zh')}${path}/`);
+        const target = el.getAttribute('data-language-target') === 'en' ? 'en' : 'zh';
+        el.setAttribute('href', pref(target) + path + '/');
       },
     })
     .on('meta[name="robots"]', {
@@ -278,10 +298,8 @@ function rewriteMetadata(response: Response, doc: EditorialDocument, locale: 'zh
     })
     .on('link[hreflang]', {
       element(el) {
-        el.setAttribute(
-          'href',
-          `${base}${pref(el.getAttribute('hreflang') === 'zh-Hans' ? 'zh' : 'en')}${path}/`,
-        );
+        const alternate = alternatePages(path).find((page) => page.language === el.getAttribute('hreflang'));
+        if (alternate) el.setAttribute('href', base + alternate.path);
       },
     })
     .on('script[type="application/ld+json"]', {
@@ -383,7 +401,7 @@ export async function editorialResponse(request: Request, env: Env): Promise<Res
         .on('#editorial-document', {
           element(el) {
             el.setInnerContent(
-              `<div class="shell editorial-reading"><nav class="breadcrumbs" aria-label="${locale === 'zh' ? '当前位置' : 'Breadcrumb'}"><a href="${pref(locale)}">${locale === 'zh' ? '首页' : 'Home'}</a> / <a href="${pref(locale)}${doc.topic.category}/">${doc.topic.category === 'compare' ? (locale === 'zh' ? '产品对比' : 'Comparisons') : locale === 'zh' ? '知识手册' : 'Library'}</a></nav><header class="editorial-heading"><span class="eyebrow">WENBU · ${doc.topic.category === 'compare' ? 'SIDE BY SIDE' : 'FIELD NOTES'}</span><h1>${heading(e.title)}</h1><p>${h(e.description)}</p><div class="editorial-meta"><span>Wenbu · ${locale === 'zh' ? 'AI 辅助编辑' : 'AI-assisted editorial'}</span><time datetime="${doc.updatedAt}">${doc.updatedAt.slice(0, 10)}</time><span>${locale === 'zh' ? '图解 · 实例 · 来源' : 'Figures · Worked example · Sources'}</span></div><div class="editorial-hero-art" aria-hidden="true">${editorialArt(doc.topic.tool, doc.topic.category === 'compare')}</div></header><div class="editorial-grid"><article class="editorial-prose">${editorialBody(doc, locale)}</article><aside class="editorial-toc"><strong>${locale === 'zh' ? '这一篇讲什么' : 'On this page'}</strong><nav>${e.sections.map((s, i) => `<a href="#editorial-section-${i}">${h(s.heading)}</a>`).join('')}</nav></aside></div></div>`,
+              `<div class="shell editorial-reading"><nav class="breadcrumbs" aria-label="${locale === 'zh' ? '当前位置' : 'Breadcrumb'}"><a href="${pref(locale)}">${locale === 'zh' ? '首页' : 'Home'}</a> / <a href="${pref(locale)}${doc.topic.category}/">${doc.topic.category === 'compare' ? (locale === 'zh' ? '产品对比' : 'Comparisons') : locale === 'zh' ? '知识手册' : 'Library'}</a></nav><header class="editorial-heading"><span class="eyebrow">WENBU · ${doc.topic.category === 'compare' ? 'SIDE BY SIDE' : 'FIELD NOTES'}</span><h1>${heading(e.title)}</h1><p>${h(e.description)}</p><div class="editorial-meta"><span>Wenbu · ${locale === 'zh' ? 'AI 辅助编辑' : 'AI-assisted editorial'}</span><time datetime="${doc.updatedAt}">${doc.updatedAt.slice(0, 10)}</time><span>${locale === 'zh' ? '图解 · 实例 · 来源' : 'Figures · Worked example · Sources'}</span></div><div class="editorial-hero-art" aria-hidden="true">${editorialArt(doc.topic.tool, doc.topic.category === 'compare')}</div></header><div class="article-start"><a class="text-link" data-track="article-tool" href="${pref(locale)}${doc.topic.tool}/">${h(e.cta.label)} ↗</a></div><div class="editorial-grid"><article class="editorial-prose">${editorialBody(doc, locale)}</article><aside class="editorial-toc"><strong>${locale === 'zh' ? '这一篇讲什么' : 'On this page'}</strong><nav>${e.sections.map((s, i) => `<a href="#editorial-section-${i}">${h(s.heading)}</a>`).join('')}</nav></aside></div></div>`,
               { html: true },
             );
           },

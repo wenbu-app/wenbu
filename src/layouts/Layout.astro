@@ -8,12 +8,18 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource/cormorant-garamond/400.css';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
-import { href, choose } from '../lib/i18n';
-import type { Locale } from '../lib/schema';
+import LanguageMenu from '../components/LanguageMenu.astro';
+import {
+  alternatePages,
+  siteLanguages,
+  siteLocaleIds,
+  localPath as href,
+  type SiteLocale,
+} from '../lib/site-locales';
 interface Props {
   title: string;
   description: string;
-  locale: Locale;
+  locale: SiteLocale;
   path?: string;
   noindex?: boolean;
   article?: boolean;
@@ -23,6 +29,8 @@ interface Props {
   workspace?: boolean;
   knowledge?: { html: string; markdown: string; json: string };
   citations?: string[];
+  toolName?: string;
+  skipLabel?: string;
 }
 const {
   title,
@@ -37,19 +45,39 @@ const {
   workspace = false,
   knowledge,
   citations,
+  toolName,
+  skipLabel,
 } = Astro.props;
-const t = (zh: string, en: string) => choose(locale, zh, en);
+const legacyLocale = locale === 'zh' || locale === 'zh-Hant' ? 'zh' : 'en';
+const t = (zh: string, en: string) => (legacyLocale === 'zh' ? zh : en);
+const extraLocale = locale !== 'zh' && locale !== 'en';
+const language = siteLanguages[locale];
 const site = Astro.site?.origin || 'https://wenbu.app';
 const canonical = site + href(locale, path);
+const parent = /^(learn|blog|compare)\//.exec(path)?.[1];
+const breadcrumbLabel =
+  parent === 'compare'
+    ? t('产品对比', 'Product comparisons')
+    : parent === 'blog'
+      ? t('问卜札记', 'Notes')
+      : t('知识手册', 'Library');
+
 const schema = {
   '@context': 'https://schema.org',
   '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': site + '/#organization',
+      name: 'Wenbu',
+      url: site + '/about/',
+    },
     {
       '@type': 'WebSite',
       '@id': `${site}/#website`,
       name: 'Wenbu · 问卜',
       url: site,
-      inLanguage: ['zh-Hans', 'en'],
+      inLanguage: siteLocaleIds.map((entry) => siteLanguages[entry].tag),
+      publisher: { '@id': site + '/#organization' },
       description: 'Free BaZi, I Ching, tarot and Zi Wei tools for cultural reflection.',
     },
     {
@@ -58,7 +86,7 @@ const schema = {
       url: canonical,
       name: title,
       description,
-      inLanguage: locale === 'zh' ? 'zh-Hans' : 'en',
+      inLanguage: language.tag,
       isPartOf: { '@id': `${site}/#website` },
       ...(knowledge
         ? {
@@ -68,6 +96,7 @@ const schema = {
             ],
           }
         : {}),
+      ...(toolName ? { mainEntity: { '@id': canonical + '#tool' } } : {}),
       ...(collection
         ? {
             mainEntity: {
@@ -86,29 +115,51 @@ const schema = {
             headline: title,
             datePublished: published,
             dateModified: modified,
-            author: { '@type': 'Organization', name: 'Wenbu', url: `${site}/about/` },
+            author: { '@id': site + '/#organization' },
             image: `${site}/og.png`,
             ...(citations?.length ? { citation: citations } : {}),
           }
         : {}),
     },
+    ...(toolName
+      ? [
+          {
+            '@type': 'WebApplication',
+            '@id': canonical + '#tool',
+            url: canonical,
+            name: toolName,
+            description,
+            inLanguage: language.tag,
+            applicationCategory: 'LifestyleApplication',
+            operatingSystem: 'Web',
+            isAccessibleForFree: true,
+            offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+            publisher: { '@id': site + '/#organization' },
+          },
+        ]
+      : []),
     ...(path
       ? [
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: t('首页', 'Home'), item: site + href(locale) },
-              ...(article
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: extraLocale ? 'Wenbu' : t('首页', 'Home'),
+                item: site + href(locale),
+              },
+              ...(parent
                 ? [
                     {
                       '@type': 'ListItem',
                       position: 2,
-                      name: path.startsWith('learn/') ? t('知识手册', 'Library') : t('问卜札记', 'Notes'),
-                      item: site + href(locale, path.split('/')[0]),
+                      name: breadcrumbLabel,
+                      item: site + href(locale, parent),
                     },
                   ]
                 : []),
-              { '@type': 'ListItem', position: article ? 3 : 2, name: title, item: canonical },
+              { '@type': 'ListItem', position: parent ? 3 : 2, name: title, item: canonical },
             ],
           },
         ]
@@ -118,7 +169,7 @@ const schema = {
 ---
 
 <!doctype html>
-<html lang={locale === 'zh' ? 'zh-Hans' : 'en'}>
+<html lang={language.tag}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -127,13 +178,10 @@ const schema = {
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
     <link rel="canonical" href={canonical} />
-    {path !== '404' && (
-      <>
-        <link rel="alternate" hreflang="zh-Hans" href={site + href('zh', path)} />
-        <link rel="alternate" hreflang="en" href={site + href('en', path)} />
-        <link rel="alternate" hreflang="x-default" href={site + href('en', path)} />
-      </>
-    )}
+    {alternatePages(path, locale).map((alternate) => (
+      <link rel="alternate" hreflang={alternate.language} href={site + alternate.path} />
+    ))}
+    {/^(?:learn|compare|blog)\//.test(path) && <meta name="wenbu-editorial-path" content={path} />}
     {knowledge && (
       <>
         <link rel="alternate" type="text/markdown" href={knowledge.markdown} title="Markdown" />
@@ -143,12 +191,14 @@ const schema = {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="msvalidate.01" content="672746D0EDB2AFFDBF940E0ABB643D64" />
     <link rel="sitemap" href="/sitemap.xml" />
-    <link
-      rel="alternate"
-      type="application/rss+xml"
-      href={locale === 'zh' ? '/feed.xml' : '/en/feed.xml'}
-      title="Wenbu Journal"
-    />
+    {!extraLocale && (
+      <link
+        rel="alternate"
+        type="application/rss+xml"
+        href={locale === 'zh' ? '/feed.xml' : '/en/feed.xml'}
+        title="Wenbu Journal"
+      />
+    )}
     <meta property="og:title" content={`${title} · Wenbu`} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content={article ? 'article' : 'website'} />
@@ -156,114 +206,121 @@ const schema = {
     <meta property="og:image" content={`${site}/og.png`} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:locale" content={locale === 'zh' ? 'zh_CN' : 'en_US'} />
+    <meta property="og:locale" content={language.openGraph} />
     <meta property="og:site_name" content="Wenbu · 问卜" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />
   </head>
   <body class={workspace ? 'agent-page' : undefined}>
     <a class="skip-link" href="#main">
-      {t('跳至内容', 'Skip to content')}
+      {skipLabel ?? t('跳至内容', 'Skip to content')}
     </a>
-    <header class="site-header shell">
-      <a class="brand" href={href(locale)} aria-label="Wenbu 问卜">
-        <span class="brand-seal">问</span>
-        <span>
-          wenbu<span class="brand-dot">.</span>
-        </span>
-        <span class="brand-zh">问卜</span>
-      </a>
-      <nav aria-label={t('主导航', 'Main navigation')} class="desktop-nav" data-track="navigation">
-        <a href={href(locale, 'daily')} aria-current={path === 'daily' ? 'page' : undefined}>
-          {t('日签', 'Daily card')}
-        </a>
-        <a
-          class="agent-nav-link"
-          href={href(locale, 'agent')}
-          aria-current={path === 'agent' ? 'page' : undefined}
-        >
-          {t('命理 Agent', 'Wenbu Agent')}
-          <span class="nav-new-dot" aria-hidden="true"></span>
-        </a>
-        <a href={href(locale, 'bazi')} aria-current={path === 'bazi' ? 'page' : undefined}>
-          {t('八字', 'BaZi')}
-        </a>
-        <a href={href(locale, 'iching')} aria-current={path === 'iching' ? 'page' : undefined}>
-          {t('易经', 'I Ching')}
-        </a>
-        <a href={href(locale, 'tarot')} aria-current={path === 'tarot' ? 'page' : undefined}>
-          {t('塔罗', 'Tarot')}
-        </a>
-        <a href={href(locale, 'ziwei')} aria-current={path === 'ziwei' ? 'page' : undefined}>
-          {t('紫微', 'Zi Wei')}
-        </a>
-        <a href={href(locale, 'learn')} aria-current={path.startsWith('learn') ? 'page' : undefined}>
-          {t('知识手册', 'The library')}
-        </a>
-      </nav>
-      <div class="header-actions">
-        <AccountPanel locale={locale} client:load />
-        <a
-          class="language-switch"
-          href={href(locale === 'zh' ? 'en' : 'zh', path === '404' ? '' : path)}
-          lang={locale === 'zh' ? 'en' : 'zh-Hans'}
-        >
-          {locale === 'zh' ? 'EN' : '中文'}
-          <span aria-hidden="true"> ↗</span>
-        </a>
-        <a class="journal-link" aria-label={t('我的手记', 'My journal')} href={href(locale, 'journal')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M5 3h14v18H5zM8 3v18M11 8h5M11 12h5" />
-          </svg>
-          <span>{t('我的手记', 'My journal')}</span>
-        </a>
-        <button
-          class="menu-toggle"
-          aria-expanded="false"
-          aria-controls="mobile-nav"
-          aria-label={t('打开导航', 'Open menu')}
-          data-open-label={t('打开导航', 'Open menu')}
-          data-close-label={t('收起导航', 'Close menu')}
-        >
-          <span></span>
-          <span></span>
-        </button>
-      </div>
-    </header>
-    <nav id="mobile-nav" class="mobile-nav" aria-label={t('移动导航', 'Mobile navigation')} hidden>
-      {['daily', 'agent', 'bazi', 'iching', 'tarot', 'ziwei', 'learn', 'journal', 'agents'].map((p, i) => (
-        <a
-          href={href(locale, p)}
-          aria-current={path === p || (p === 'learn' && path.startsWith('learn/')) ? 'page' : undefined}
-        >
-          {t(
-            [
-              '日签',
-              '命理 Agent',
-              '八字命盘',
-              '易经问卦',
-              '塔罗映照',
-              '紫微星盘',
-              '知识手册',
-              '我的手记',
-              '开发者',
-            ][i],
-            [
-              'Daily card',
-              'Wenbu Agent',
-              'BaZi chart',
-              'I Ching',
-              'Tarot reading',
-              'Zi Wei chart',
-              'The library',
-              'My journal',
-              'For agents',
-            ][i],
+    {Astro.slots.has('site-header') ? (
+      <slot name="site-header" />
+    ) : (
+      <>
+        <header class="site-header shell">
+          <a class="brand" href={href(locale)} aria-label="Wenbu 问卜">
+            <span class="brand-seal">问</span>
+            <span>
+              wenbu<span class="brand-dot">.</span>
+            </span>
+            <span class="brand-zh">问卜</span>
+          </a>
+          <nav aria-label={t('主导航', 'Main navigation')} class="desktop-nav" data-track="navigation">
+            <a href={href(locale, 'daily')} aria-current={path === 'daily' ? 'page' : undefined}>
+              {t('日签', 'Daily card')}
+            </a>
+            <a
+              class="agent-nav-link"
+              href={href(locale, 'agent')}
+              aria-current={path === 'agent' ? 'page' : undefined}
+            >
+              {t('命理 Agent', 'Wenbu Agent')}
+              <span class="nav-new-dot" aria-hidden="true"></span>
+            </a>
+            <a href={href(locale, 'bazi')} aria-current={path === 'bazi' ? 'page' : undefined}>
+              {t('八字', 'BaZi')}
+            </a>
+            <a href={href(locale, 'iching')} aria-current={path === 'iching' ? 'page' : undefined}>
+              {t('易经', 'I Ching')}
+            </a>
+            <a href={href(locale, 'tarot')} aria-current={path === 'tarot' ? 'page' : undefined}>
+              {t('塔罗', 'Tarot')}
+            </a>
+            <a href={href(locale, 'ziwei')} aria-current={path === 'ziwei' ? 'page' : undefined}>
+              {t('紫微', 'Zi Wei')}
+            </a>
+            <a href={href(locale, 'learn')} aria-current={path.startsWith('learn') ? 'page' : undefined}>
+              {t('知识手册', 'The library')}
+            </a>
+          </nav>
+          <div class="header-actions">
+            <AccountPanel locale={legacyLocale} client:load />
+            <LanguageMenu locale={locale} path={path} />
+            <a class="journal-link" aria-label={t('我的手记', 'My journal')} href={href(locale, 'journal')}>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="M5 3h14v18H5zM8 3v18M11 8h5M11 12h5" />
+              </svg>
+              <span>{t('我的手记', 'My journal')}</span>
+            </a>
+            <button
+              class="menu-toggle"
+              aria-expanded="false"
+              aria-controls="mobile-nav"
+              aria-label={t('打开导航', 'Open menu')}
+              data-open-label={t('打开导航', 'Open menu')}
+              data-close-label={t('收起导航', 'Close menu')}
+            >
+              <span></span>
+              <span></span>
+            </button>
+          </div>
+        </header>
+        <nav id="mobile-nav" class="mobile-nav" aria-label={t('移动导航', 'Mobile navigation')} hidden>
+          {['daily', 'agent', 'bazi', 'iching', 'tarot', 'ziwei', 'learn', 'journal', 'agents'].map(
+            (p, i) => (
+              <a
+                href={href(locale, p)}
+                aria-current={path === p || (p === 'learn' && path.startsWith('learn/')) ? 'page' : undefined}
+              >
+                {t(
+                  [
+                    '日签',
+                    '命理 Agent',
+                    '八字命盘',
+                    '易经问卦',
+                    '塔罗映照',
+                    '紫微星盘',
+                    '知识手册',
+                    '我的手记',
+                    '开发者',
+                  ][i],
+                  [
+                    'Daily card',
+                    'Wenbu Agent',
+                    'BaZi chart',
+                    'I Ching',
+                    'Tarot reading',
+                    'Zi Wei chart',
+                    'The library',
+                    'My journal',
+                    'For agents',
+                  ][i],
+                )}
+                <span>↗</span>
+              </a>
+            ),
           )}
-          <span>↗</span>
-        </a>
-      ))}
-    </nav>
+        </nav>
+      </>
+    )}
     <main
       id="main"
       data-clarity-mask={
@@ -272,91 +329,101 @@ const schema = {
     >
       <slot />
     </main>
-    <footer class="site-footer shell">
-      <div class="footer-top">
-        <div>
-          <a class="brand" href={href(locale)}>
-            <span class="brand-seal">问</span>
-            <span>
-              wenbu<span class="brand-dot">.</span>
-            </span>
-          </a>
-          <p>{t('看懂传统，从自己的问题开始。', 'Explore the traditions. Start with your question.')}</p>
-        </div>
-        <div class="footer-links">
+    {Astro.slots.has('site-footer') ? (
+      <slot name="site-footer" />
+    ) : (
+      <footer class="site-footer shell">
+        <div class="footer-top">
           <div>
-            <span>{t('探索', 'EXPLORE')}</span>
-            <a href={href(locale, 'agent')}>{t('命理 Agent 研习室', 'Wenbu Agent studio')}</a>
-            <a href={href(locale, 'daily')}>{t('日签 · 一日一张牌', 'Your daily card')}</a>
-            <a href={href(locale, 'bazi')}>{t('八字命盘', 'BaZi calculator')}</a>
-            <a href={href(locale, 'iching')}>{t('易经问卦', 'I Ching oracle')}</a>
-            <a href={href(locale, 'tarot')}>{t('塔罗映照', 'Free tarot')}</a>
-            <a href={href(locale, 'ziwei')}>{t('紫微星盘', 'Zi Wei chart')}</a>
+            <a class="brand" href={href(locale)}>
+              <span class="brand-seal">问</span>
+              <span>
+                wenbu<span class="brand-dot">.</span>
+              </span>
+            </a>
+            <p>{t('看懂传统，从自己的问题开始。', 'Explore the traditions. Start with your question.')}</p>
           </div>
+          <div class="footer-links">
+            <div>
+              <span>{t('探索', 'EXPLORE')}</span>
+              <a href={href(locale, 'agent')}>{t('命理 Agent 研习室', 'Wenbu Agent studio')}</a>
+              <a href={href(locale, 'daily')}>{t('日签 · 一日一张牌', 'Your daily card')}</a>
+              <a href={href(locale, 'bazi')}>{t('八字命盘', 'BaZi calculator')}</a>
+              <a href={href(locale, 'iching')}>{t('易经问卦', 'I Ching oracle')}</a>
+              <a href={href(locale, 'tarot')}>{t('塔罗映照', 'Free tarot')}</a>
+              <a href={href(locale, 'ziwei')}>{t('紫微星盘', 'Zi Wei chart')}</a>
+            </div>
+            <div>
+              <span>{t('了解', 'UNDERSTAND')}</span>
+              <a href={href(locale, 'learn')}>{t('知识手册', 'The library')}</a>
+              <a href={href(locale, 'methodology')}>{t('计算与依据', 'Our methodology')}</a>
+              <a href={href(locale, 'sources')}>{t('参考文献', 'Sources & reading')}</a>
+              <a href={href(locale, 'compare')}>{t('产品对比', 'Compare products')}</a>
+            </div>
+            <div>
+              <span>{t('关于', 'WENBU')}</span>
+              <a href={href(locale, 'about')}>{t('关于问卜', 'About Wenbu')}</a>
+              <a href={href(locale, 'free')}>{t('免费使用说明', 'Free-use policy')}</a>
+              <a href={href(locale, 'agents')}>MCP / CLI / Skills</a>
+              <a href="https://github.com/wenbu-app/wenbu">{t('开源项目', 'Open source')} ↗</a>
+              {path !== 'insights' && path !== 'move' && (
+                <button
+                  class="feedback-launch"
+                  data-feedback-open
+                  hidden
+                  type="button"
+                  aria-haspopup="dialog"
+                >
+                  {t('反馈与建议', 'Feedback & suggestions')} ↗
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <div class="footer-featured">
+          <span>{t('收录于', 'FEATURED ON')}</span>
+          <div class="footer-featured-badges">
+            <a href="https://discoverly.tech/" target="_blank" title="Featured on Discoverly" rel="noopener">
+              <img
+                src="https://discoverly.tech/badge.svg"
+                alt="Featured on Discoverly"
+                width="200"
+                height="54"
+                loading="lazy"
+              />
+            </a>
+            <a href="https://doforai.tools" target="_blank" rel="noopener">
+              <img
+                src="https://doforai.tools/badge/feature-badge-white.webp"
+                alt="Featured on doforai.tools"
+                width="172"
+                height="54"
+                loading="lazy"
+              />
+            </a>
+            <a href="https://SaaS.fyi/" target="_blank" rel="noopener">
+              <img
+                src="https://SaaS.fyi/assets/brand/badge.svg"
+                alt="Featured on SaaS.fyi"
+                width="294"
+                height="117"
+                loading="lazy"
+              />
+            </a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 Wenbu · {t('问而有思，行而有度', 'Ask thoughtfully. Act with care.')}</span>
           <div>
-            <span>{t('了解', 'UNDERSTAND')}</span>
-            <a href={href(locale, 'learn')}>{t('知识手册', 'The library')}</a>
-            <a href={href(locale, 'methodology')}>{t('计算与依据', 'Our methodology')}</a>
-            <a href={href(locale, 'sources')}>{t('参考文献', 'Sources & reading')}</a>
-            <a href={href(locale, 'compare')}>{t('产品对比', 'Compare products')}</a>
-          </div>
-          <div>
-            <span>{t('关于', 'WENBU')}</span>
-            <a href={href(locale, 'about')}>{t('关于问卜', 'About Wenbu')}</a>
-            <a href={href(locale, 'free')}>{t('免费使用说明', 'Free-use policy')}</a>
-            <a href={href(locale, 'agents')}>MCP / CLI / Skills</a>
-            <a href="https://github.com/wenbu-app/wenbu">{t('开源项目', 'Open source')} ↗</a>
-            {path !== 'insights' && path !== 'move' && (
-              <button class="feedback-launch" data-feedback-open hidden type="button" aria-haspopup="dialog">
-                {t('反馈与建议', 'Feedback & suggestions')} ↗
-              </button>
-            )}
+            <a href={href(locale, 'move')}>{t('迁移旧站记录', 'Move old-site history')}</a>
+            <a href={href(locale, 'privacy')}>{t('隐私', 'Privacy')}</a>
+            <a href={href(locale, 'terms')}>{t('使用条款', 'Terms')}</a>
+            <span>{t('文化探索与自我觉察，不作命运保证。', 'For cultural exploration and reflection.')}</span>
           </div>
         </div>
-      </div>
-      <div class="footer-featured">
-        <span>{t('收录于', 'FEATURED ON')}</span>
-        <div class="footer-featured-badges">
-          <a href="https://discoverly.tech/" target="_blank" title="Featured on Discoverly" rel="noopener">
-            <img
-              src="https://discoverly.tech/badge.svg"
-              alt="Featured on Discoverly"
-              width="200"
-              height="54"
-              loading="lazy"
-            />
-          </a>
-          <a href="https://doforai.tools" target="_blank" rel="noopener">
-            <img
-              src="https://doforai.tools/badge/feature-badge-white.webp"
-              alt="Featured on doforai.tools"
-              width="172"
-              height="54"
-              loading="lazy"
-            />
-          </a>
-          <a href="https://SaaS.fyi/" target="_blank" rel="noopener">
-            <img
-              src="https://SaaS.fyi/assets/brand/badge.svg"
-              alt="Featured on SaaS.fyi"
-              width="294"
-              height="117"
-              loading="lazy"
-            />
-          </a>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>© 2026 Wenbu · {t('问而有思，行而有度', 'Ask thoughtfully. Act with care.')}</span>
-        <div>
-          <a href={href(locale, 'move')}>{t('迁移旧站记录', 'Move old-site history')}</a>
-          <a href={href(locale, 'privacy')}>{t('隐私', 'Privacy')}</a>
-          <a href={href(locale, 'terms')}>{t('使用条款', 'Terms')}</a>
-          <span>{t('文化探索与自我觉察，不作命运保证。', 'For cultural exploration and reflection.')}</span>
-        </div>
-      </div>
-    </footer>
-    {path !== 'insights' && path !== 'move' && <FeedbackWidget locale={locale} />}
+      </footer>
+    )}
+    {!extraLocale && path !== 'insights' && path !== 'move' && <FeedbackWidget locale={legacyLocale} />}
     <script>
       import { initializeAnalytics } from '../lib/analytics';
       import { initializeClarity } from '../lib/clarity';
